@@ -4,7 +4,7 @@ This guide explains how to set up MariaDB, create a database, and import data fr
 
 ## 1. Installing MariaDB
 
-Download and Install MariaDB
+Download and Install MariaDB.
 
 Visit the MariaDB download page.
 
