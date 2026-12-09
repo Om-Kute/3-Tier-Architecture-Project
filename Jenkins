@@ -1,0 +1,105 @@
+
+pipeline {
+    agent any
+
+    parameters {
+        choice(
+            name: 'ACTION',
+            choices: ['BUILD', 'DESTROY'],
+            description: 'Select pipeline operation'
+        )
+    }
+
+    stages {
+
+        stage('Git Checkout') {
+            when {
+                expression { params.ACTION == 'BUILD' }
+            }
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/Om-Kute/3-Tier-Architecture-Project.git'
+            }
+        }
+
+        stage('Backend Build') {
+            when {
+                expression { params.ACTION == 'BUILD' }
+            }
+            steps {
+                dir('backend') {
+                    sh 'mvn clean package -DskipTests'
+                }
+            }
+        }
+
+        stage('Frontend Build') {
+            when {
+                expression { params.ACTION == 'BUILD' }
+            }
+            steps {
+                dir('frontend') {
+                    sh 'npm install'
+                    sh 'npm run build'
+                }
+            }
+        }
+
+        stage('Deploy Backend') {
+            when {
+                expression { params.ACTION == 'BUILD' }
+            }
+            steps {
+                sh '''
+                    sudo systemctl stop student-backend || true
+
+                    sudo mkdir -p /opt/student-app/backend
+
+                    sudo cp backend/target/*.jar \
+                    /opt/student-app/backend/app.jar
+
+                    sudo systemctl start student-backend
+                '''
+            }
+        }
+
+        stage('Deploy Frontend') {
+            when {
+                expression { params.ACTION == 'BUILD' }
+            }
+            steps {
+                sh '''
+                    sudo mkdir -p /var/www/student-app
+
+                    sudo rm -rf /var/www/student-app/*
+
+                    sudo cp -r frontend/dist/* \
+                    /var/www/student-app/
+                '''
+            }
+        }
+
+        stage('Destroy') {
+            when {
+                expression { params.ACTION == 'DESTROY' }
+            }
+            steps {
+                sh '''
+                    sudo systemctl stop student-backend || true
+
+                    sudo rm -rf /opt/student-app/backend
+                    sudo rm -rf /var/www/student-app
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Pipeline ${params.ACTION} completed successfully"
+        }
+        failure {
+            echo 'Pipeline failed. Check console output.'
+        }
+    }
+}
